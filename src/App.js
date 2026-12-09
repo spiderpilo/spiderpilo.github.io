@@ -1,7 +1,7 @@
 import './App.css';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FaGithub, FaLinkedin, FaExternalLinkAlt, FaChevronDown } from 'react-icons/fa';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FaGithub, FaLinkedin, FaExternalLinkAlt, FaChevronDown, FaPlay, FaPause, FaBackward, FaForward } from 'react-icons/fa';
 
 import pioloIcon from './Assets/piolo.png';
 import pioloIconWhite from './Assets/piolo_white.png';
@@ -12,12 +12,12 @@ import cafeFinderPic from './Assets/CafeFinder.png';
 import mirrorTalePic from './Assets/MirrorTale.png';
 import fateDeckPic from './Assets/FateDeck.png';
 import fatedeckVideo from './Assets/fatedeck.mp4';
-import mirrortaleVideo from './Assets/mirrortale.mp4';
 import assistiveVideo from './Assets/assistivecompanion.mp4';
 import dronePic from './Assets/Drone1.png';
 import evIcon from './Assets/EV-ICON.png';
 import evVideo from './Assets/EV.mp4';
 import pcb1Video from './Assets/PCB1.mp4';
+import doorOnTheLakeVideo from './Assets/door-on-the-lake.mp4';
 
 const buttonsContainer = {
   hidden: { opacity: 0 },
@@ -65,6 +65,60 @@ const sectionIntroMotion = (delay = 0) => ({
   transition: { duration: 0.9, ease: [0.16, 1, 0.3, 1], delay },
   viewport: { once: true, amount: 0.6 },
 });
+
+const FILM_SKIP_SECONDS = 10;
+
+function FilmPlayer({ src, title }) {
+  const videoRef = useRef(null);
+  const [playing, setPlaying] = useState(true);
+
+  const togglePlay = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (v.paused) {
+      v.play();
+    } else {
+      v.pause();
+    }
+  };
+
+  const skip = (seconds) => {
+    const v = videoRef.current;
+    if (!v) return;
+    const end = Number.isFinite(v.duration) ? v.duration : v.currentTime + seconds;
+    v.currentTime = Math.min(Math.max(v.currentTime + seconds, 0), end);
+  };
+
+  return (
+    <div className="project-image-wrap film-video-wrap">
+      <video
+        ref={videoRef}
+        className="film-video"
+        autoPlay
+        muted
+        loop
+        playsInline
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onClick={togglePlay}
+      >
+        <source src={src} type="video/mp4" />
+      </video>
+
+      <div className="film-controls">
+        <button className="film-control-btn" onClick={() => skip(-FILM_SKIP_SECONDS)} aria-label={`Rewind ${FILM_SKIP_SECONDS} seconds of ${title}`}>
+          <FaBackward size={14} />
+        </button>
+        <button className="film-control-btn film-control-main" onClick={togglePlay} aria-label={playing ? `Pause ${title}` : `Play ${title}`}>
+          {playing ? <FaPause size={16} /> : <FaPlay size={16} />}
+        </button>
+        <button className="film-control-btn" onClick={() => skip(FILM_SKIP_SECONDS)} aria-label={`Fast forward ${FILM_SKIP_SECONDS} seconds of ${title}`}>
+          <FaForward size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function App() {
   const shouldReduceMotion = useReducedMotion();
@@ -145,6 +199,17 @@ function App() {
     []
   );
 
+  const aiFilms = useMemo(
+    () => [
+      {
+        title: 'Door on the Lake',
+        video: doorOnTheLakeVideo,
+        tech: ['Claude', 'Seedance 2.5'],
+      },
+    ],
+    []
+  );
+
   const projects = useMemo(
     () => [
       {
@@ -196,7 +261,6 @@ function App() {
       {
         title: 'MirrorTale',
         image: mirrorTalePic,
-        video: mirrortaleVideo,
         alt: 'MirrorTale',
         tech: ['React', 'Node.js', 'Express', 'OpenAI API', 'JavaScript'],
         description:
@@ -718,6 +782,60 @@ function App() {
                     <FaGithub size={18} />
                   </button>
                 </div>
+              </div>
+            </motion.article>
+          ))}
+        </div>
+      </section>
+
+      <section id="ai-short-films" className="section films-section">
+        <div className="section-intro">
+          <motion.span className="section-intro-accent" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} viewport={{ once: true, amount: 0.8 }} />
+          <motion.h2 {...sectionIntroMotion(0.1)}>AI Short Films</motion.h2>
+          <motion.p className="section-intro-sub" {...sectionIntroMotion(0.22)}>
+            Short stories told with AI-generated video.
+          </motion.p>
+        </div>
+
+        <div className="films-list">
+          {aiFilms.map((f) => (
+            <motion.article key={f.title} className={`project-card film-card${revealedCards.has(f.title) ? ' card-revealed' : ''}`} {...projectCardMotion} onMouseEnter={() => revealCard(f.title)}>
+              <div className="card-mask">
+                <img src={pioloIcon} alt="" className="card-mask-icon" />
+              </div>
+              <h3 className="project-title">{f.title}</h3>
+
+              <FilmPlayer src={f.video} title={f.title} />
+
+              <div className="project-content">
+                <button
+                  className={`project-more-btn${expandedCards.has(f.title) ? ' is-expanded' : ''}`}
+                  onClick={() => toggleExpanded(f.title)}
+                  aria-expanded={expandedCards.has(f.title)}
+                >
+                  {expandedCards.has(f.title) ? 'Less' : 'More'}
+                  <FaChevronDown size={11} className="project-more-icon" />
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {expandedCards.has(f.title) && (
+                    <motion.div
+                      className="project-expand"
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    >
+                      <div className="tech-row">
+                        {f.tech.map((t) => (
+                          <span key={t} className="tech-chip">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             </motion.article>
           ))}
